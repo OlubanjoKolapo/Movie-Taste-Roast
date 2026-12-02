@@ -1,6 +1,56 @@
-import { json, rateLimited } from "./_shared";
+import { BY_KEY } from "../src/data/catalogue";
+import { roast } from "../src/lib/roast";
+import type { Pick, Title } from "../src/lib/types";
+import { json, rateLimited, tmdbConfigured, tmdbFetch, toTitle } from "./_shared";
 
 export const config = { runtime: "edge" };
+
+/** Accept calls only from this deployment, the configured public site, or local dev. */
+function sameSite(req: Request): boolean {
+  const origin = req.headers.get("origin") ?? req.headers.get("referer");
+  if (!origin) return false;
+  let host: string;
+  try {
+    host = new URL(origin).host;
+  } catch {
+    return false;
+  }
+  const allowed = new Set([new URL(req.url).host, req.headers.get("host") ?? ""]);
+  for (const v of [process.env.VITE_SITE_URL, process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
+    if (!v) continue;
+    try {
+      allowed.add(new URL(v.startsWith("http") ? v : `https://${v}`).host);
+    } catch {
+      /* ignore bad values */
+    }
+  }
+  return allowed.has(host) || /^localhost(:\d+)?$/.test(host);
+}
+
+/** Catalogue first, then TMDb by id. Unknown ids are dropped. */
+async function resolveTitles(keys: string[]): Promise<Map<string, Title>> {
+  const out = new Map<string, Title>();
+  const missing: string[] = [];
+  for (const k of keys) {
+    const t = BY_KEY.get(k);
+    if (t) out.set(k, t);
+    else missing.push(k);
+  }
+  if (missing.length && tmdbConfigured()) {
+    await Promise.all(
+      missing.map(async (k) => {
+        const type = k[0] === "m" ? "movie" : "tv";
+        try {
+          const res = await tmdbFetch(`/${type}/${k.slice(1)}`, { language: "en-US" });
+          if (res.ok) out.set(k, toTitle(await res.json(), type) as Title);
+        } catch {
+          /* skip */
+        }
+      }),
+    );
+  }
+  return out;
+}
 
 /**
  * POST /api/roast
@@ -126,7 +176,7 @@ async function gemini(prompt: string, signal: AbortSignal): Promise<string> {
       },
     }),
   });
-  if (!res.ok) throw new Error(`gemini ${res.status}`);
+  if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
   return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
 }
@@ -147,7 +197,7 @@ async function xai(prompt: string, signal: AbortSignal): Promise<string> {
       ],
     }),
   });
-  if (!res.ok) throw new Error(`xai ${res.status}`);
+  if (!res.ok) throw new Error(`xai ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return data.choices?.[0]?.message?.content ?? "";
 }
@@ -158,36 +208,60 @@ const memo = new Map<string, Copy>();
 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  // Only our own pages may call this. Scripts can fake Origin, but other websites' visitors can't.
+  if (!sameSite(req)) return json({ error: "Forbidden" }, 403);
   const provider = process.env.AI_PROVIDER === "xai" ? "xai" : "gemini";
   const key = provider === "xai" ? process.env.XAI_API_KEY : process.env.GEMINI_API_KEY;
   if (!key) return json({ error: "AI is not configured" }, 503);
   if (rateLimited(req, 8)) return json({ error: "Slow down" }, 429);
 
-  let body: Body;
+  let raw: { heat?: unknown; picks?: unknown };
   try {
-    body = (await req.json()) as Body;
+    const text = await req.text();
+    if (text.length > 16_000) return json({ error: "Too large" }, 413);
+    raw = JSON.parse(text);
   } catch {
     return json({ error: "Bad JSON" }, 400);
   }
-  if (!body || !["mild", "medium", "savage"].includes(body.heat) || !Array.isArray(body.picks)) return json({ error: "Bad input" }, 400);
-  body.picks = body.picks.slice(0, 12).map((p) => ({
-    key: String(p.key).slice(0, 12),
-    title: String(p.title).slice(0, 120),
-    year: Number(p.year) || 0,
-    kind: String(p.kind).slice(0, 10),
-    genres: (Array.isArray(p.genres) ? p.genres : []).slice(0, 5).map((g) => String(g).slice(0, 14)),
-    lang: String(p.lang).slice(0, 5),
-    rating: typeof p.rating === "number" ? Math.min(10, Math.max(1, Math.round(p.rating))) : undefined,
-  }));
-  if (body.picks.length < 3) return json({ error: "Need at least three picks" }, 400);
+  const heat = raw?.heat;
+  if (heat !== "mild" && heat !== "medium" && heat !== "savage") return json({ error: "Bad input" }, 400);
+  if (!Array.isArray(raw.picks)) return json({ error: "Bad input" }, 400);
+
+  // Never trust titles from the browser: they would go straight into the prompt.
+  // Look every pick up by its id and keep only the visitor's rating.
+  const wanted = (raw.picks as { key?: unknown; rating?: unknown }[])
+    .slice(0, 12)
+    .filter((p) => typeof p?.key === "string" && /^[mt]\d{1,9}$/.test(p.key))
+    .map((p) => ({
+      key: p.key as string,
+      rating: typeof p.rating === "number" && Number.isFinite(p.rating) ? Math.min(10, Math.max(1, Math.round(p.rating))) : undefined,
+    }));
+  const resolved = await resolveTitles(wanted.map((p) => p.key));
+  const picks: Pick[] = wanted.filter((p) => resolved.has(p.key)).map((p) => ({ title: resolved.get(p.key)!, rating: p.rating }));
+  if (picks.length < 3) return json({ error: "Need at least three known picks" }, 400);
+
+  const engine = roast({ picks, heat });
+  const body: Body = {
+    heat,
+    engine: { score: engine.score, type: engine.type, typeLine: engine.typeLine },
+    picks: picks.map(({ title: t, rating }) => ({
+      key: t.key,
+      title: t.title,
+      year: t.year,
+      kind: t.kind,
+      genres: t.genres,
+      lang: t.lang,
+      rating,
+    })),
+  };
 
   const memoKey = `${body.heat}:${body.picks.map((p) => p.key + (p.rating ?? "")).join(",")}`;
   const hit = memo.get(memoKey);
   if (hit) return json(hit);
 
   const prompt = `Heat: ${body.heat}. Write exactly ${COUNT[body.heat]} roast lines.
-Their taste type (already decided): ${String(body.engine?.type).slice(0, 60)}. ${String(body.engine?.typeLine).slice(0, 140)}
-Their taste score (already decided): ${Number(body.engine?.score) || 50}/100. Match the verdict's tone to it: high scores get grudging respect.
+Their taste type (already decided): ${body.engine.type}. ${body.engine.typeLine}
+Their taste score (already decided): ${body.engine.score}/100. Match the verdict's tone to it: high scores get grudging respect.
 Their picks (key, title, year, kind, genres, language, their rating):
 ${body.picks.map((p) => `- ${p.key} | ${p.title} | ${p.year} | ${p.kind} | ${p.genres.join(", ")} | ${p.lang}${p.rating ? ` | ${p.rating}/10` : ""}`).join("\n")}
 Each line: 1 to 3 short sentences, under 200 characters, and "keys" lists the key(s) of the titles it is about (empty only for a pure pattern line).
@@ -203,8 +277,11 @@ Use at least one pattern line across several titles. If ratings are given, one l
     if (memo.size > 500) memo.clear();
     memo.set(memoKey, copy);
     return json(copy);
-  } catch {
-    return json({ error: "Model unavailable" }, 502);
+  } catch (err) {
+    // Shows up in Vercel → Logs. The client only gets the provider's status code, never the key or body.
+    const detail = err instanceof Error ? err.message : "unknown";
+    console.error("roast model error:", detail);
+    return json({ error: "Model unavailable", detail: detail.split(":")[0].slice(0, 40) }, 502);
   } finally {
     clearTimeout(timer);
   }
