@@ -105,20 +105,30 @@ export async function importCsv(file: File): Promise<Pick[]> {
     seen.add(title.key);
     picks.push({ title, rating: stars ? Math.max(1, Math.round(stars * 2)) : undefined });
   };
-  for (const e of entries) {
-    if (picks.length >= MAX_PICKS) break;
-    const local = matchByName(e.name, e.year);
-    if (local) push(local, e.rating);
-  }
-  // Top up from TMDb search when the catalogue didn't cover enough of their favourites.
-  for (const e of entries.slice(0, 20)) {
-    if (picks.length >= MAX_PICKS) break;
-    if (matchByName(e.name, e.year)) continue;
-    const hits = await searchRemote(e.name);
-    const hit = hits.find((h) => !e.year || Math.abs(h.year - e.year) <= 1) ?? hits[0];
+  // Walk their ratings from highest down, so the import keeps their real favourites.
+  // Catalogue titles resolve instantly; anything else is looked up on TMDb, a few at a time.
+  const top = entries.slice(0, 30);
+  const lookups = new Map<number, Promise<Title | undefined>>();
+  const lookup = (i: number) => {
+    if (!lookups.has(i)) {
+      const e = top[i];
+      const local = matchByName(e.name, e.year);
+      lookups.set(
+        i,
+        local
+          ? Promise.resolve(local)
+          : searchRemote(e.name).then((hits) => hits.find((h) => !e.year || Math.abs(h.year - e.year) <= 1) ?? hits[0]),
+      );
+    }
+    return lookups.get(i)!;
+  };
+  for (let i = 0; i < top.length && picks.length < MAX_PICKS; i++) {
+    // Start the next few searches early so a big export doesn't take ages.
+    for (let j = i + 1; j < Math.min(top.length, i + 4); j++) lookup(j);
+    const hit = await lookup(i);
     if (hit) {
       remember([hit]);
-      push(hit, e.rating);
+      push(hit, top[i].rating);
     }
   }
   if (picks.length < 3) throw new Error("We matched too few titles from that file. Pick a few by hand instead.");
