@@ -32,7 +32,7 @@ Everything works with no keys at all. The built-in engine writes every roast, an
 
 See `.env.example`. Server keys have no `VITE_` prefix and never reach the browser.
 
-- `GEMINI_API_KEY`: turns on AI-written roasts (default model `gemini-2.5-flash-lite`, override with `GEMINI_MODEL`).
+- `GEMINI_API_KEY`: turns on AI-written roasts (default model `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup; override with `GEMINI_MODEL`).
 - `AI_PROVIDER=xai` + `XAI_API_KEY`: use Grok instead.
 - `TMDB_API_KEY` or `TMDB_READ_TOKEN`: search any title, resolve shared links with non-catalogue titles. Free at themoviedb.org.
 - `VITE_SITE_URL`: the public domain printed on share cards (default `https://movieroast.ai`).

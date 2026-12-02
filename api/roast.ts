@@ -60,7 +60,7 @@ async function resolveTitles(keys: string[]): Promise<Map<string, Title>> {
  *
  * Env:
  *   AI_PROVIDER     "gemini" (default) or "xai"
- *   GEMINI_API_KEY  GEMINI_MODEL (default gemini-2.5-flash-lite)
+ *   GEMINI_API_KEY  GEMINI_MODEL (default gemini-3.5-flash-lite, falls back to 3.1)
  *   XAI_API_KEY     XAI_MODEL    (default grok-4-fast-non-reasoning)
  */
 
@@ -159,9 +159,11 @@ const SCHEMA = {
   required: ["verdict", "lines", "compliment"],
 };
 
-async function gemini(prompt: string, signal: AbortSignal): Promise<string> {
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+// Google retires model ids over time. If one returns 404, the next is tried.
+const GEMINI_MODELS = [...new Set([process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"].filter(Boolean))] as string[];
+
+async function geminiCall(model: string, prompt: string, signal: AbortSignal, minimalThinking: boolean) {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     signal,
     headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
@@ -170,15 +172,32 @@ async function gemini(prompt: string, signal: AbortSignal): Promise<string> {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 1,
-        maxOutputTokens: 700,
+        // Headroom in case the model spends some tokens thinking before the JSON.
+        maxOutputTokens: 1500,
         responseMimeType: "application/json",
         responseSchema: SCHEMA,
+        // Roasts don't need reasoning; thinking only adds cost and delay.
+        ...(minimalThinking ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}),
       },
     }),
   });
-  if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+}
+
+async function gemini(prompt: string, signal: AbortSignal): Promise<string> {
+  let last = "";
+  for (const model of GEMINI_MODELS) {
+    let res = await geminiCall(model, prompt, signal, true);
+    // Older models reject thinkingConfig; retry once without it.
+    if (res.status === 400) res = await geminiCall(model, prompt, signal, false);
+    if (res.status === 404) {
+      last = `gemini 404: ${model} not found`;
+      continue;
+    }
+    if (!res.ok) throw new Error(`gemini ${res.status}: ${model} ${(await res.text()).slice(0, 300)}`);
+    const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+    return data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
+  }
+  throw new Error(last || "gemini: no model available");
 }
 
 async function xai(prompt: string, signal: AbortSignal): Promise<string> {
