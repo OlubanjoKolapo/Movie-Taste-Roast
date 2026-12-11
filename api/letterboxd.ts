@@ -21,7 +21,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   try {
     const res = await fetch(`https://letterboxd.com/${user}/rss/`, {
-      headers: { "user-agent": "MovieRoast/1.0 (+https://movieroast.ai)", accept: "application/rss+xml" },
+      headers: { "user-agent": "MovieRoast/1.0 (+https://movie-roast.movietonight.ai)", accept: "application/rss+xml" },
     });
     if (res.status === 404) return json({ error: "We couldn’t find that Letterboxd profile." }, 404);
     if (!res.ok) return json({ error: "Letterboxd didn’t answer. Try picking titles instead." }, 502);

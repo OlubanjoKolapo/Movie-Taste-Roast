@@ -35,7 +35,7 @@ See `.env.example`. Server keys have no `VITE_` prefix and never reach the brows
 - `GEMINI_API_KEY`: turns on AI-written roasts (default model `gemini-3.5-flash-lite` with `gemini-3.1-flash-lite` as backup; override with `GEMINI_MODEL`).
 - `AI_PROVIDER=xai` + `XAI_API_KEY`: use Grok instead.
 - `TMDB_API_KEY` or `TMDB_READ_TOKEN`: search any title, resolve shared links with non-catalogue titles. Free at themoviedb.org.
-- `VITE_SITE_URL`: the public domain printed on share cards (default `https://movieroast.ai`).
+- `VITE_SITE_URL`: the public domain printed on share cards (default `https://movie-roast.movietonight.ai`).
 - `VITE_MOVIETONIGHT_URL`: where the "fix your taste" buttons go (UTM tags are added).
 - `VITE_MOVIETONIGHT_IMPORT_URL`: when MovieTonight has a public taste endpoint, `GET {url}/{handle}` → `{ items: [{ key: "m27205", rating?: 9 }] }`.
 
@@ -50,7 +50,7 @@ See `.env.example`. Server keys have no `VITE_` prefix and never reach the brows
 
 1. Push to GitHub and import the repo in Vercel (framework: Vite).
 2. Add the environment variables.
-3. Point `movieroast.ai` at the project.
+3. Add `movie-roast.movietonight.ai` under Settings → Domains and create the CNAME Vercel shows in the movietonight.ai DNS (Cloudflare, proxy off).
 
 `vercel.json` rewrites every non-file route to the SPA.
 
