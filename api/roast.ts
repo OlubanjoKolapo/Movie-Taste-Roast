@@ -189,8 +189,10 @@ async function gemini(prompt: string, signal: AbortSignal): Promise<string> {
     let res = await geminiCall(model, prompt, signal, true);
     // Older models reject thinkingConfig; retry once without it.
     if (res.status === 400) res = await geminiCall(model, prompt, signal, false);
-    if (res.status === 404) {
-      last = `gemini 404: ${model} not found`;
+    // Missing model, overloaded model or used-up free quota: try the next model,
+    // which has its own capacity and its own free-tier limits.
+    if ([404, 429, 500, 503].includes(res.status)) {
+      last = `gemini ${res.status}: ${model}`;
       continue;
     }
     if (!res.ok) throw new Error(`gemini ${res.status}: ${model} ${(await res.text()).slice(0, 300)}`);
