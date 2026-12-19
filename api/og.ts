@@ -2,6 +2,8 @@ import { ImageResponse } from "@vercel/og";
 import { roast } from "../src/lib/roast";
 import { decodeSlug } from "../src/lib/slugcodec";
 import type { Pick } from "../src/lib/types";
+
+export const config = { runtime: "edge" };
 import { resolveTitles } from "./_titles";
 
 /**
@@ -123,7 +125,7 @@ function card(picks: Pick[], score: number, type: string, heat: string, name: st
   );
 }
 
-export async function GET(req: Request): Promise<Response> {
+export default async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const fallback = Response.redirect(new URL("/og.jpg", url.origin).toString(), 302);
   const data = decodeSlug(url.searchParams.get("slug") ?? "");

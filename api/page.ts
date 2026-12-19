@@ -3,6 +3,8 @@ import { decodeSlug } from "../src/lib/slugcodec";
 import type { Pick } from "../src/lib/types";
 import { resolveTitles } from "./_titles";
 
+export const config = { runtime: "edge" };
+
 /**
  * Serves /r/{slug} (rewritten here by vercel.json). It is the normal app page, with the
  * preview tags filled in for this roast, because WhatsApp, X and iMessage read the HTML
@@ -27,7 +29,7 @@ function setMeta(html: string, attr: "property" | "name", key: string, value: st
   return re.test(html) ? html.replace(re, tag) : html.replace("</head>", `    ${tag}\n  </head>`);
 }
 
-export async function GET(req: Request): Promise<Response> {
+export default async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const slug = url.searchParams.get("slug") ?? "";
   const html = await appShell(url.origin);
