@@ -9,6 +9,10 @@ function devApi(): Plugin {
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        // Mirror vercel.json: share links are served by the page function.
+        const share = /^\/r\/([^/?#]+)/.exec(req.url ?? "");
+        if (share && !req.headers.accept?.includes("text/html")) return next();
+        if (share) req.url = `/api/page?slug=${share[1]}`;
         const match = /^\/api\/([a-z]+)(?:[?/]|$)/.exec(req.url ?? "");
         if (!match) return next();
         try {
@@ -17,12 +21,13 @@ function devApi(): Plugin {
           for await (const chunk of req) chunks.push(chunk as Buffer);
           const headers = new Headers();
           Object.entries(req.headers).forEach(([k, v]) => typeof v === "string" && headers.set(k, v));
-          const request = new Request(`http://localhost${req.url}`, {
+          const request = new Request(`http://${req.headers.host ?? "localhost"}${req.url}`, {
             method: req.method,
             headers,
             body: req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(chunks),
           });
-          const response: Response = await mod.default(request);
+          const fn = mod.default ?? mod[req.method ?? "GET"];
+          const response: Response = await fn(request);
           res.statusCode = response.status;
           response.headers.forEach((v, k) => res.setHeader(k, v));
           res.end(Buffer.from(await response.arrayBuffer()));

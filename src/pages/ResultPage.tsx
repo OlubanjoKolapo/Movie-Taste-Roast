@@ -287,6 +287,37 @@ export default function ResultPage({ slug, fresh }: { slug: string; fresh: boole
           </div>
         </section>
 
+        {/* Convert into MovieTonight: right under the verdict, where everyone sees it */}
+        <section
+          aria-labelledby="fix"
+          className="relative mt-4 animate-rise overflow-hidden rounded-3xl border border-amber-400/30 bg-[radial-gradient(120%_140%_at_100%_0%,rgba(252,187,0,0.16),transparent_55%),#0d0d0f] p-6 sm:p-8"
+          style={{ animationDelay: "120ms" }}
+        >
+          <div className="grid items-center gap-6 md:grid-cols-[1.3fr_1fr]">
+            <div>
+              <Eyebrow>The fix</Eyebrow>
+              <h2 id="fix" className="mt-3 text-[clamp(1.75rem,4vw,2.75rem)] leading-[0.98] font-black tracking-[-0.035em] text-balance text-white">
+                Roasted.
+                <br />
+                <span className="text-amber-400">Now let’s fix it.</span>
+              </h2>
+              <p className="mt-3 max-w-md text-[16px] leading-relaxed text-pretty text-zinc-300">
+                <MovieTonightMark /> turns <span className="font-semibold text-amber-200">{result.type}</span> into one confident pick for tonight. Less scrolling. Start watching.
+              </p>
+              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                <LinkButton to={movieTonightFix(result.type, slug)} size="lg">
+                  Create my free taste profile
+                  <ArrowRight className="size-[18px]" />
+                </LinkButton>
+                <span className="text-[13px] text-zinc-500">Free on MovieTonight</span>
+              </div>
+            </div>
+            <div className="hidden md:block">
+              <CollapseVisual picks={picks} />
+            </div>
+          </div>
+        </section>
+
         {/* The roast lines, each tied to its evidence */}
         <section className="mt-16" aria-labelledby="evidence">
           <Eyebrow>The evidence</Eyebrow>
@@ -385,25 +416,6 @@ export default function ResultPage({ slug, fresh }: { slug: string; fresh: boole
           )}
         </section>
 
-        {/* Convert into MovieTonight */}
-        <section className="relative mt-6 overflow-hidden rounded-3xl border border-amber-400/30 bg-[radial-gradient(120%_140%_at_100%_0%,rgba(252,187,0,0.16),transparent_55%),#0d0d0f] p-6 sm:p-10">
-          <div className="grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
-            <div>
-              <Eyebrow>Fix it tonight</Eyebrow>
-              <h2 className="mt-4 text-[clamp(2rem,4.5vw,3.25rem)] leading-[0.95] font-black tracking-[-0.035em] text-balance text-white">
-                Now let us find you something better tonight.
-              </h2>
-              <p className="mt-4 max-w-md text-[16px] leading-relaxed text-pretty text-zinc-300">
-                <MovieTonightMark /> learns your taste and gives you one confident pick. Less scrolling. Start watching.
-              </p>
-              <LinkButton to={movieTonightFix(result.type)} size="lg" className="mt-7">
-                Get one confident pick
-                <ArrowRight className="size-[18px]" />
-              </LinkButton>
-            </div>
-            <CollapseVisual picks={picks} />
-          </div>
-        </section>
       </main>
 
       {/* Sticky actions on mobile */}

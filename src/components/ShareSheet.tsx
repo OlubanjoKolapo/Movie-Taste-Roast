@@ -94,6 +94,22 @@ export function ShareSheet({ open, onClose, data }: { open: boolean; onClose: ()
       setDone(url);
     }
   };
+  // Phones can attach the card image to a share (WhatsApp, iMessage, Instagram…). Desktops can't.
+  const canShareFiles = () => {
+    try {
+      return !!navigator.canShare?.({ files: [new File([""], "card.png", { type: "image/png" })] });
+    } catch {
+      return false;
+    }
+  };
+  const whatsapp = () => {
+    if (canShareFiles()) {
+      shareFile("Saved. Attach it in WhatsApp.");
+      return;
+    }
+    // Desktop: send the link. It unfurls into this roast’s preview card.
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener");
+  };
   const shareFile = async (fallbackMsg: string) => {
     try {
       const f = await file();
@@ -136,7 +152,7 @@ export function ShareSheet({ open, onClose, data }: { open: boolean; onClose: ()
           <ShareButton label="X" className="bg-black ring-1 ring-white/15" onClick={() => window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, "_blank", "noopener")}>
             {icons.x}
           </ShareButton>
-          <ShareButton label="WhatsApp" className="bg-[#25d366]" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener")}>
+          <ShareButton label="WhatsApp" className="bg-[#25d366]" onClick={whatsapp}>
             {icons.whatsapp}
           </ShareButton>
           <ShareButton label="Copy link" className="bg-[#26262a]" onClick={() => copy()}>
