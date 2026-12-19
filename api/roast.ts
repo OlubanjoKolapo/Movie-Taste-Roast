@@ -1,7 +1,7 @@
-import { roast } from "../src/lib/roast";
-import type { Pick } from "../src/lib/types";
-import { json, rateLimited } from "./_shared";
-import { resolveTitles } from "./_titles";
+import { roast } from "../src/lib/roast.js";
+import type { Pick } from "../src/lib/types.js";
+import { json, rateLimited } from "./_shared.js";
+import { resolveTitles } from "./_titles.js";
 
 export const config = { runtime: "edge" };
 

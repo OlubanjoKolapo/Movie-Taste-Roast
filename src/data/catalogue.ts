@@ -1,4 +1,4 @@
-import type { Genre, Kind, Title } from "../lib/types";
+import type { Genre, Kind, Title } from "../lib/types.js";
 
 /**
  * Curated starter catalogue. Every poster path was checked against the TMDb image CDN.

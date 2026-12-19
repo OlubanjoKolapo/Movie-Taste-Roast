@@ -1,4 +1,4 @@
-import { json, rateLimited, tmdbConfigured, tmdbFetch, toTitle } from "./_shared";
+import { json, rateLimited, tmdbConfigured, tmdbFetch, toTitle } from "./_shared.js";
 
 export const config = { runtime: "edge" };
 

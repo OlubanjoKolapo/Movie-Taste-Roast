@@ -1,6 +1,6 @@
-import { BY_KEY } from "../src/data/catalogue";
-import type { Title } from "../src/lib/types";
-import { tmdbConfigured, tmdbFetch, toTitle } from "./_shared";
+import { BY_KEY } from "../src/data/catalogue.js";
+import type { Title } from "../src/lib/types.js";
+import { tmdbConfigured, tmdbFetch, toTitle } from "./_shared.js";
 
 /** Catalogue first, then TMDb by id. Unknown ids are dropped. */
 export async function resolveTitles(keys: string[]): Promise<Map<string, Title>> {

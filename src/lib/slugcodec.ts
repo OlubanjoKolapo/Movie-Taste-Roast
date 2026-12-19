@@ -1,4 +1,4 @@
-import type { Heat } from "./types";
+import type { Heat } from "./types.js";
 
 /**
  * Share slugs hold the whole input, so a roast link works with no backend:

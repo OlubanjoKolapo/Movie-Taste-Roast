@@ -5,7 +5,7 @@
  * identical on shared links. A language model can replace the copy (verdict, lines,
  * compliment) later: see `api/roast.ts` and `src/lib/ai.ts`, which merge model output on top.
  */
-import type { Criterion, Genre, Heat, Pick, Roast, RoastLine, Title } from "./types";
+import type { Criterion, Genre, Heat, Pick, Roast, RoastLine, Title } from "./types.js";
 
 /* ---------- seeded randomness ---------- */
 

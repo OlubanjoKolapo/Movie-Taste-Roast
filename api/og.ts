@@ -1,10 +1,8 @@
 import { ImageResponse } from "@vercel/og";
-import { roast } from "../src/lib/roast";
-import { decodeSlug } from "../src/lib/slugcodec";
-import type { Pick } from "../src/lib/types";
-
-export const config = { runtime: "edge" };
-import { resolveTitles } from "./_titles";
+import { roast } from "../src/lib/roast.js";
+import { decodeSlug } from "../src/lib/slugcodec.js";
+import type { Pick } from "../src/lib/types.js";
+import { resolveTitles } from "./_titles.js";
 
 /**
  * GET /api/og?slug=…  →  the link-preview image for one roast (WhatsApp, X, iMessage, Slack).
@@ -125,7 +123,8 @@ function card(picks: Pick[], score: number, type: string, heat: string, name: st
   );
 }
 
-export default async function handler(req: Request): Promise<Response> {
+// Node runtime (the image library is too big for the edge limit). Imports need ".js" for Node ESM.
+export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const fallback = Response.redirect(new URL("/og.jpg", url.origin).toString(), 302);
   const data = decodeSlug(url.searchParams.get("slug") ?? "");

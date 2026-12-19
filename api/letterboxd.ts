@@ -1,4 +1,4 @@
-import { json, rateLimited } from "./_shared";
+import { json, rateLimited } from "./_shared.js";
 
 export const config = { runtime: "edge" };
 

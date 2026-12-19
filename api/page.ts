@@ -1,7 +1,7 @@
-import { roast } from "../src/lib/roast";
-import { decodeSlug } from "../src/lib/slugcodec";
-import type { Pick } from "../src/lib/types";
-import { resolveTitles } from "./_titles";
+import { roast } from "../src/lib/roast.js";
+import { decodeSlug } from "../src/lib/slugcodec.js";
+import type { Pick } from "../src/lib/types.js";
+import { resolveTitles } from "./_titles.js";
 
 export const config = { runtime: "edge" };
 
